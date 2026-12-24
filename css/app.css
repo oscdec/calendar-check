@@ -236,3 +236,4 @@ body.gated{overflow:hidden}
 .sync.off{background:var(--gold);color:var(--black)}.sync.err{background:#c52f30}
 @media(max-width:899px){.logGrid>.card{order:2}#dayPanel{scroll-margin-top:12px}}
 @media(max-width:700px){.top .wrap{padding-block:10px;gap:8px}.top h1{font-size:21px;flex:1 1 auto}.top h1 small{display:none}.logo{width:38px;height:38px}.top .btn{flex:1 1 40%}.top .btn+.btn{margin-left:0}nav#tabs button{padding:0 2px;line-height:1.15;font-size:13px}}
+body.gated>*:not(#gate){visibility:hidden}

@@ -1,7 +1,7 @@
 /* Lets Calendar Check open without a connection. Records are not handled here: Firestore keeps its own copy.
    App files come from the network first, so a new version arrives on the next open; the saved copy is the fallback.
    Raise VERSION on every release and list every app file in APP. */
-const PREFIX = "calendar-check-", VERSION = PREFIX + "v13";
+const PREFIX = "calendar-check-", VERSION = PREFIX + "v13.1";
 const APP = ["./", "index.html", "css/app.css", "js/app.js", "js/cloud.js", "js/records.js", "js/firebase-config.js",
   "vendor/firebase-app.js", "vendor/firebase-auth.js", "vendor/firebase-firestore.js",
   "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
