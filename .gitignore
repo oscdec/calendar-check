@@ -1,0 +1,7 @@
+node_modules/
+*.log
+# Never commit records: backups, phone files and exports hold health data
+*.json
+!firebase.json
+!package.json
+*.csv

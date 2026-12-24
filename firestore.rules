@@ -1,0 +1,20 @@
+rules_version = '2';
+
+// Calendar Check: only the Google accounts listed below can read or change the records.
+// The real addresses are entered in the Firebase console (Firestore Database > Rules), never in this
+// public repository.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          'first-account@example.com',
+          'second-account@example.com'
+        ];
+    }
+    match /calendarCheck/main/{document=**} {
+      allow read, write: if allowed();
+    }
+  }
+}

@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.google.com; manifest-src 'self'; worker-src 'self'; frame-src https://*.firebaseapp.com; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#006778">
+<title>Calendar Check</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body class="gated">
+<div id="gate"><div class="gateIn"><span class="logo big" aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="1.5" y="1.5" width="97" height="97" rx="21" fill="#fff" stroke="#006778" stroke-width="3"/><rect x="20" y="18" width="60" height="64" rx="8" fill="#e6f0f2"/><rect x="20" y="18" width="60" height="16" rx="8" fill="#101820"/><rect x="20" y="26" width="60" height="8" fill="#101820"/><rect x="32" y="12" width="5" height="12" rx="2" fill="#D7A22A"/><rect x="63" y="12" width="5" height="12" rx="2" fill="#D7A22A"/><polyline points="34,58 46,70 67,45" fill="none" stroke="#006778" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h1>Calendar Check</h1><p id="gateMsg" role="status">Loading…</p><button class="btn pri" type="button" id="gateIn" hidden>Sign in with Google</button><button class="btn" type="button" id="gateOut" hidden>Use a different account</button></div></div>
+<header class="top"><div class="wrap"><span class="logo" aria-hidden="true"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="1.5" y="1.5" width="97" height="97" rx="21" fill="#fff" stroke="#006778" stroke-width="3"/><rect x="20" y="18" width="60" height="64" rx="8" fill="#e6f0f2"/><rect x="20" y="18" width="60" height="16" rx="8" fill="#101820"/><rect x="20" y="26" width="60" height="8" fill="#101820"/><rect x="32" y="12" width="5" height="12" rx="2" fill="#D7A22A"/><rect x="63" y="12" width="5" height="12" rx="2" fill="#D7A22A"/><polyline points="34,58 46,70 67,45" fill="none" stroke="#006778" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h1>Calendar Check<small>Medication &amp; blood pressure log</small></h1><span id="syncChip" class="sync wait" role="status">Connecting…</span><button class="btn sm" id="reportBtn" type="button">Doctor report</button><button class="btn sm" id="backupBtn" type="button">Account &amp; backup</button></div></header>
+<div id="banner" hidden></div>
+<nav id="tabs" aria-label="Sections"><div class="wrap" role="tablist">
+<button type="button" role="tab" data-tab="log" aria-selected="true">Daily log</button>
+<button type="button" role="tab" data-tab="meds" aria-selected="false">Medications</button>
+<button type="button" role="tab" data-tab="bp" aria-selected="false">Blood pressure</button>
+<button type="button" role="tab" data-tab="comp" aria-selected="false">Compliance</button>
+</div></nav>
+
+<main class="wrap">
+
+<section id="v-log" class="view" aria-label="Daily log">
+<div class="logGrid">
+ <div class="card">
+  <div class="calHead"><button class="icon" type="button" id="calPrev" aria-label="Previous month">‹</button><h2 id="calTitle"></h2><button class="icon" type="button" id="calNext" aria-label="Next month">›</button></div>
+  <div class="g7" aria-hidden="true"><div class="wd">S</div><div class="wd">M</div><div class="wd">T</div><div class="wd">W</div><div class="wd">T</div><div class="wd">F</div><div class="wd">S</div></div>
+  <div class="g7" id="calGrid" style="margin-top:6px"></div>
+  <div class="legend"><span><b style="background:var(--goodT);color:var(--good)">✓</b>All doses taken</span><span><b style="background:var(--warnT);color:var(--warn)">½</b>Some taken</span><span><b style="background:var(--badT);color:var(--bad)">✕</b>None taken</span><span><b><i class="bpdot" style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sys)"></i></b>BP recorded</span></div>
+ </div>
+ <div id="dayPanel"></div>
+</div>
+</section>
+
+
+<section id="v-meds" class="view" hidden aria-label="Medications">
+ <div class="medsTop"><h2>Medications</h2><button class="btn pri" type="button" id="addMed">+ Add medication</button></div>
+ <p class="muted" style="margin-top:-6px">When a dose or schedule changes, use <b>Change dose or schedule</b> and pick the day it starts. Earlier days keep the old schedule, so the compliance history stays correct.</p>
+ <div class="medList" id="medActive"></div>
+ <div id="medOther"></div>
+</section>
+
+<section id="v-bp" class="view" hidden aria-label="Blood pressure">
+ <div class="bpTop"><h2>Blood pressure</h2>
+  <div class="seg" id="bpRange" role="group" aria-label="Time range"><button type="button" data-n="7" aria-pressed="true">Week</button><button type="button" data-n="30" aria-pressed="false">Month</button><button type="button" data-n="90" aria-pressed="false">3 months</button></div>
+ </div>
+ <p class="muted" style="margin-top:-6px">Enter readings in the <b>Daily log</b> tab. Both charts in each pair use the same dates and the same mmHg scale, so they line up for comparison.</p>
+ <div class="stats" id="bpStats"></div>
+ <div class="pair">
+  <div class="chartCard"><h3>Every reading</h3><p id="bpSub1"></p><div class="key"><span><i style="background:var(--sys)"></i>Systolic (top)</span><span><i style="background:var(--dia)"></i>Diastolic (bottom)</span></div><div class="cw" id="bpChart1"></div></div>
+  <div class="chartCard"><h3>Daily average</h3><p id="bpSub2"></p><div class="key"><span><i style="background:var(--sys)"></i>Systolic (top)</span><span><i style="background:var(--dia)"></i>Diastolic (bottom)</span></div><div class="cw" id="bpChart2"></div></div>
+ </div>
+ <h2 class="sub">Readings in this period</h2>
+ <div class="scroll"><table class="tbl" id="bpTable"></table></div>
+</section>
+
+<section id="v-comp" class="view" hidden aria-label="Compliance">
+ <div class="bpTop"><h2>Compliance</h2></div>
+ <p class="muted" style="margin-top:-6px">Share of scheduled doses taken (or held because of a hold limit), counting full days up to yesterday. Tap a period to see its details.</p>
+ <div class="tiles" id="compTiles"></div>
+ <p id="compToday" style="font-weight:600"></p>
+ <div class="chartCard"><h3>Doses taken each day</h3><p id="compSub"></p><div class="cw" id="compChart"></div></div>
+ <h2 class="sub">By medication</h2>
+ <div class="scroll"><table class="tbl" id="compMeds"></table></div>
+ <div id="compCnt" hidden></div>
+ <h2 class="sub">Missed doses</h2>
+ <div id="compMissed"></div>
+ <h2 class="sub">Held per hold limits</h2>
+ <p class="muted" style="margin-top:-6px">Held doses count as following instructions, not as missed.</p>
+ <div id="compHeld"></div>
+</section>
+</main>
+
+<div id="report" hidden>
+ <div class="rbar noprint"><div class="rbarIn">
+  <h2 style="font-size:22px;font-weight:800;flex:1 1 200px">Doctor report</h2>
+  <button class="btn" type="button" id="rpClose">Close</button>
+  <button class="btn pri" type="button" id="rpPrint">Print or save as PDF</button>
+ </div>
+ <div class="rbarIn" id="rpOpts" style="padding-top:0">
+  <span style="font-weight:700">Include:</span>
+  <label class="cb"><input type="checkbox" id="rp-sched"> Medication schedule</label>
+  <label class="cb"><input type="checkbox" id="rp-bp"> Blood pressure charts</label>
+  <label class="cb"><input type="checkbox" id="rp-comp"> Compliance</label>
+  <label class="cb"><input type="checkbox" id="rp-read"> Individual readings for the last</label>
+  <select id="rp-readN" aria-label="Days of readings"><option value="7">7 days</option><option value="30">30 days</option><option value="90">90 days</option></select>
+ </div>
+ <div class="rbarIn muted" style="padding-top:0;font-size:14px"><span>In the print window, choose your printer under <b>Destination</b> to print, or choose <b>Save as PDF</b> to make a file.</span></div>
+ </div>
+ <div class="rpage">
+  <div class="rhead"><span class="rlogo"><svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="1.5" y="1.5" width="97" height="97" rx="21" fill="#fff" stroke="#006778" stroke-width="3"/><rect x="20" y="18" width="60" height="64" rx="8" fill="#e6f0f2"/><rect x="20" y="18" width="60" height="16" rx="8" fill="#101820"/><rect x="20" y="26" width="60" height="8" fill="#101820"/><rect x="32" y="12" width="5" height="12" rx="2" fill="#D7A22A"/><rect x="63" y="12" width="5" height="12" rx="2" fill="#D7A22A"/><polyline points="34,58 46,70 67,45" fill="none" stroke="#006778" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h1>Medication &amp; blood pressure report</h1><p class="rmut" id="rpDate" style="margin:4px 0 0"></p></div></div>
+  <div id="rpBody"></div>
+ </div>
+</div>
+<footer><div class="wrap">Calendar Check: entries sync between the devices signed in to it, and are stored privately in Google Firebase. Leave out names and other identifying details.<div class="appver" style="margin-top:8px;font-weight:700">Version 13 · December 24, 2026</div></div></footer>
+
+<dialog id="medDlg"><form method="dialog" id="medForm" novalidate>
+ <h2 id="mdTitle">Add medication</h2>
+ <p class="muted" id="mdHint" style="margin:0"></p>
+ <div><label for="fName">Medicine name</label><input type="text" id="fName" autocomplete="off" placeholder="e.g. Lisinopril"></div>
+ <div class="catPick" role="radiogroup" aria-label="Type"><label><input type="radio" name="fCat" id="fCatMed" value="" checked><span>Medicine</span></label><label><input type="radio" name="fCat" id="fCatSup" value="supp"><span>Supplement</span></label></div>
+ <div id="fCntWrap" hidden><label class="cb"><input type="checkbox" id="fCnt"> Just count tablets</label><p class="muted" style="margin:0;font-size:14px">Adds + and − buttons to the Daily log instead of set times. Doesn't count toward compliance.</p></div>
+ <div class="f2">
+  <div><label for="fStrength">Strength</label><input type="text" id="fStrength" autocomplete="off" placeholder="e.g. 10 mg"></div>
+  <div><label for="fPurpose">What it's for <span class="muted">(optional)</span></label><input type="text" id="fPurpose" autocomplete="off" placeholder="e.g. blood pressure"></div>
+ </div>
+ <div class="grp" id="fTimes"><div class="f2">
+  <div><label class="cb"><input type="checkbox" id="fAm"> Morning (AM)</label><input type="text" id="fAmQty" autocomplete="off" placeholder="Amount, e.g. 1 tablet" aria-label="Morning amount"></div>
+  <div><label class="cb"><input type="checkbox" id="fMid"> Midday</label><input type="text" id="fMidQty" autocomplete="off" placeholder="Amount, e.g. 1 tablet" aria-label="Midday amount"></div>
+  <div><label class="cb"><input type="checkbox" id="fPm"> Evening (PM)</label><input type="text" id="fPmQty" autocomplete="off" placeholder="Amount, e.g. 1 tablet" aria-label="Evening amount"></div>
+  <div><label class="cb"><input type="checkbox" id="fPrn"> As needed</label><input type="text" id="fPrnQty" autocomplete="off" placeholder="Amount, e.g. 1–2 tablets" aria-label="As needed amount"></div>
+ </div>
+ <p class="muted" style="margin:-4px 0 0;font-size:14px">As-needed doses are logged whenever they're taken and don't count toward compliance. The days below apply to morning, midday and evening doses.</p>
+ <div><label class="cb"><input type="checkbox" id="fEvery" checked> Every day</label>
+  <div class="days" id="fDays" style="margin-top:4px"></div></div></div>
+ <div><label for="fNotes">Instructions <span class="muted">(optional)</span></label><input type="text" id="fNotes" autocomplete="off" placeholder="e.g. take with food"></div>
+ <fieldset id="fHold" style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0"><legend style="font-weight:700;font-size:15px;padding:0 4px">Hold limits <span class="muted" style="font-weight:600">(optional)</span></legend>
+  <p class="muted" style="margin:0 0 8px;font-size:14px">Skip the dose if the latest reading from the last 60 minutes is below any of these. Enter them exactly as the prescriber wrote them.</p>
+  <div class="f3"><div><label for="fHoldSys">Systolic below</label><input type="number" inputmode="numeric" id="fHoldSys" placeholder="e.g. 100"></div><div><label for="fHoldDia">Diastolic below</label><input type="number" inputmode="numeric" id="fHoldDia" placeholder="—"></div><div><label for="fHoldPulse">Pulse below</label><input type="number" inputmode="numeric" id="fHoldPulse" placeholder="e.g. 60"></div></div>
+ </fieldset>
+ <div id="fFromWrap"><label for="fFrom" id="fFromLbl">Starts on</label><input type="date" id="fFrom"></div>
+ <p class="err" id="mdErr" hidden></p>
+ <div class="acts"><button class="btn" type="button" id="mdCancel">Cancel</button><button class="btn pri" type="submit" id="mdSave">Save</button></div>
+</form></dialog>
+
+<dialog id="timeDlg"><form method="dialog" id="timeForm">
+ <h2 id="tdTitle">Time taken</h2>
+ <p class="muted" id="tdSub" style="margin:0"></p>
+ <div><label for="tdTime">Time taken</label><input type="time" id="tdTime" required></div>
+ <div class="acts"><button class="btn" type="button" id="tdCancel">Cancel</button><button class="btn pri" type="submit">Save time</button></div>
+</form></dialog>
+
+<dialog id="bpDlg"><div class="in">
+ <h2 id="bdTitle" style="font-size:20px"></h2>
+ <p style="margin:0">Which reading do you want to use? The other one won’t be kept.</p>
+ <button class="pick" type="button" id="bdOld"></button>
+ <button class="pick" type="button" id="bdNew"></button>
+ <p class="muted" id="bdNote" style="margin:0;font-size:14px"></p>
+ <div class="acts"><button class="btn" type="button" id="bdBack">Go back</button></div>
+</div></dialog>
+<dialog id="holdDlg"><div class="in">
+ <h2 id="hdTitle"></h2>
+ <p id="hdLimit" style="margin:0;font-weight:600"></p>
+ <div id="hdState" class="hstate"></div>
+ <div class="acts" id="hdActs"></div>
+ <p class="muted" style="margin:0;font-size:13px">The app only applies the limits entered for this medicine. Follow the prescriber's instructions.</p>
+</div></dialog>
+
+<dialog id="stopDlg"><form method="dialog" id="stopForm">
+ <h2 id="sdTitle">Stop medication</h2>
+ <div><label for="sFrom">First day without this medicine</label><input type="date" id="sFrom"></div>
+ <p class="muted" style="margin:0">Doses before that day stay in the history. You can restart it later.</p>
+ <div class="acts"><button class="btn" type="button" id="sdCancel">Cancel</button><button class="btn pri" type="submit">Stop</button></div>
+</form></dialog>
+
+<dialog id="nagDlg"><div class="in">
+ <h2 id="ngTitle"></h2><p id="ngBody" style="margin:0"></p>
+ <div class="acts"><button class="btn" type="button" id="ngSkip">Skip today</button><button class="btn" type="button" id="ngLater">Remind me in an hour</button><button class="btn pri" type="button" id="ngYes"></button></div>
+</div></dialog>
+<dialog id="confirmDlg"><div class="in">
+ <h2 id="cdTitle"></h2><p id="cdBody" style="margin:0"></p>
+ <div class="acts"><button class="btn" type="button" id="cdNo">Cancel</button><button class="btn pri" type="button" id="cdYes">OK</button></div>
+</div></dialog>
+
+<dialog id="backupDlg"><div class="in">
+ <h2>Account</h2>
+ <p style="margin:0">Signed in as <b id="acctWho"></b>. Everything syncs by itself between devices signed in to Calendar Check.</p>
+ <div class="row"><button class="btn" type="button" id="acctOut">Sign out on this device</button></div>
+ <hr>
+ <h2>Bring in old records</h2>
+ <p class="muted small">Pick a backup file from the old computer app, or a file made with <b>Send to computer</b> in the old phone app. It only adds what's missing, so nothing here is replaced or doubled.</p>
+ <label for="oldFile" class="btn filebtn">Choose a file from the old app</label>
+ <input type="file" id="oldFile" accept=".json,application/json" hidden>
+ <p class="err" id="bkErr" hidden></p>
+ <hr>
+ <h2>Backup &amp; export</h2>
+ <p style="margin:0" id="bkLast"></p>
+ <button class="btn" type="button" id="bkSave">Save a backup file</button>
+ <button class="btn" type="button" id="bkCsv">Export for a spreadsheet (2 CSV files)</button>
+ <details style="margin:0"><summary>Automatic daily backup (computers only)</summary>
+  <div style="display:grid;gap:10px;margin-top:8px">
+  <p class="muted small">Optional, and set on each computer. Once a day it saves a copy to one file you choose, and after 5 PM it offers an end-of-day backup.</p>
+  <p style="margin:0;font-weight:600" id="abNote"></p>
+  <div class="row"><button class="btn pri" type="button" id="abChoose">Choose backup file</button><button class="btn" type="button" id="abNow">Back up now</button><button class="btn" type="button" id="abOff">Turn off</button></div>
+  <p class="err" id="abErr" hidden></p></div></details>
+ <details style="margin:0"><summary>Replace or erase everything</summary>
+  <div style="display:grid;gap:10px;margin-top:8px">
+  <p class="muted small">These change the records on every device.</p>
+  <label for="bkFile" class="btn filebtn">Replace everything with a backup file</label>
+  <input type="file" id="bkFile" accept=".json,application/json" hidden>
+  <button class="btn danger" type="button" id="bkWipe">Erase all records</button></div></details>
+ <div class="acts"><button class="btn" type="button" id="bkClose">Close</button></div>
+</div></dialog>
+
+<dialog id="impDlg"><div class="in">
+ <h2>Add phone entries</h2>
+ <p style="margin:0" id="impSum"></p>
+ <div id="impConf"></div>
+ <div class="acts"><button class="btn" type="button" id="impNo">Cancel</button><button class="btn pri" type="button" id="impYes">Add</button></div>
+</div></dialog>
+
+<div id="toast" role="status" hidden><span id="toastMsg"></span><button type="button" id="toastUndo">Undo</button></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

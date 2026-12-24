@@ -1,0 +1,7 @@
+{
+  "name": "calendar-check-tests",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "firebase emulators:exec --project demo-calcheck \"node tests/sync.test.mjs\"" },
+  "devDependencies": { "firebase-tools": "^14.27.0", "playwright-core": "^1.50.0" }
+}
