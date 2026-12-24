@@ -97,7 +97,7 @@
   <div id="rpBody"></div>
  </div>
 </div>
-<footer><div class="wrap">Calendar Check: entries sync between the devices signed in to it, and are stored privately in Google Firebase. Leave out names and other identifying details.<div class="appver" style="margin-top:8px;font-weight:700">Version 13 · December 24, 2026</div></div></footer>
+<footer><div class="wrap">Calendar Check: entries sync between the devices signed in to it, and are stored privately in Google Firebase. Leave out names and other identifying details.<div class="appver" style="margin-top:8px;font-weight:700">Version 14 · December 24, 2026</div></div></footer>
 
 <dialog id="medDlg"><form method="dialog" id="medForm" novalidate>
  <h2 id="mdTitle">Add medication</h2>
@@ -158,10 +158,6 @@
  <div class="acts"><button class="btn" type="button" id="sdCancel">Cancel</button><button class="btn pri" type="submit">Stop</button></div>
 </form></dialog>
 
-<dialog id="nagDlg"><div class="in">
- <h2 id="ngTitle"></h2><p id="ngBody" style="margin:0"></p>
- <div class="acts"><button class="btn" type="button" id="ngSkip">Skip today</button><button class="btn" type="button" id="ngLater">Remind me in an hour</button><button class="btn pri" type="button" id="ngYes"></button></div>
-</div></dialog>
 <dialog id="confirmDlg"><div class="in">
  <h2 id="cdTitle"></h2><p id="cdBody" style="margin:0"></p>
  <div class="acts"><button class="btn" type="button" id="cdNo">Cancel</button><button class="btn pri" type="button" id="cdYes">OK</button></div>
@@ -179,15 +175,11 @@
  <p class="err" id="bkErr" hidden></p>
  <hr>
  <h2>Backup &amp; export</h2>
- <p style="margin:0" id="bkLast"></p>
+ <p class="muted small">Your records are already kept in the cloud. A backup is an extra copy in one file, saved to any folder or drive you choose, such as a USB drive.</p>
+ <p style="margin:0" id="bkLast" role="status"></p>
  <button class="btn" type="button" id="bkSave">Save a backup file</button>
+ <p class="err" id="bkSaveErr" role="alert" hidden></p>
  <button class="btn" type="button" id="bkCsv">Export for a spreadsheet (2 CSV files)</button>
- <details style="margin:0"><summary>Automatic daily backup (computers only)</summary>
-  <div style="display:grid;gap:10px;margin-top:8px">
-  <p class="muted small">Optional, and set on each computer. Once a day it saves a copy to one file you choose, and after 5 PM it offers an end-of-day backup.</p>
-  <p style="margin:0;font-weight:600" id="abNote"></p>
-  <div class="row"><button class="btn pri" type="button" id="abChoose">Choose backup file</button><button class="btn" type="button" id="abNow">Back up now</button><button class="btn" type="button" id="abOff">Turn off</button></div>
-  <p class="err" id="abErr" hidden></p></div></details>
  <details style="margin:0"><summary>Replace or erase everything</summary>
   <div style="display:grid;gap:10px;margin-top:8px">
   <p class="muted small">These change the records on every device.</p>

@@ -5,7 +5,7 @@ let fails = 0; const ok = (n, c, x = "") => { console.log((c ? "PASS " : "FAIL "
 const server = await serve(8766), browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 const errors = [];
 async function device(name, opts = {}, email = "first-account@example.com") {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 850 }, acceptDownloads: true, ...opts }), p = await ctx.newPage();
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 850 }, acceptDownloads: true, ...opts }), p = await ctx.newPage(); await p.addInitScript(() => { window.showSaveFilePicker = undefined; });
   p.on("pageerror", e => errors.push(name + ": " + e)); p.on("console", m => /Content Security/.test(m.text()) && errors.push(name + ": " + m.text()));
   await p.goto("http://localhost:8766/"); await p.waitForSelector("#gateIn:visible");
   await p.evaluate(async email => { const { auth } = await import("/js/cloud.js"), A = await import("/vendor/firebase-auth.js");
@@ -73,6 +73,15 @@ fs.writeFileSync(ph, JSON.stringify({ type: "calcheck-pocket", v: 1, exported: n
 await file(A, "#oldFile", ph); await A.waitForSelector("#impDlg[open]"); ok("phone file summary", /1 dose taken, 1 blood pressure/.test(await A.textContent("#impSum")), await A.textContent("#impSum")); await A.click("#impYes");
 await file(A, "#oldFile", ph); await A.waitForSelector("#impDlg[open]"); ok("phone file twice adds nothing", /Nothing new/.test(await A.textContent("#impSum"))); await A.click("#impYes");
 
+/* ---- backup to a chosen place (a private browser file stands in for the save window) ---- */
+await A.evaluate(() => { window.showSaveFilePicker = async o => { window.asked = o.suggestedName; return (await navigator.storage.getDirectory()).getFileHandle("chosen.json", { create: true }); }; });
+await A.click("#backupBtn"); await A.click("#bkSave"); ok("backup names the chosen file", await has(A, "#bkLast", "chosen.json")); await A.screenshot({ path: OUT + "/desktop-backup.png" }); await A.click("#bkClose");
+const chosen = JSON.parse(await A.evaluate(async () => (await (await (await navigator.storage.getDirectory()).getFileHandle("chosen.json")).getFile()).text()));
+ok("suggested name has the date", /^calendar-check-backup-\d{4}-\d\d-\d\d\.json$/.test(await A.evaluate(() => window.asked)));
+await A.evaluate(() => { window.showSaveFilePicker = async () => { throw new DOMException("x", "AbortError"); }; }); await A.click("#backupBtn"); await A.click("#bkSave"); await A.waitForTimeout(200); ok("cancelling shows no error", await A.isHidden("#bkSaveErr"));
+await A.evaluate(() => { window.showSaveFilePicker = async () => ({ name: "x", createWritable: async () => { throw new Error("drive gone"); } }); }); await A.click("#bkSave"); ok("a missing drive is reported", await has(A, "#bkSaveErr", "wasn\u2019t saved")); await A.click("#bkClose");
+await A.evaluate(() => { window.showSaveFilePicker = undefined; });
+ok("chosen file matches the records", strip(chosen) === strip(await backup(A)));
 /* ---- replace, erase, restore ---- */
 const full = strip(await backup(A)), keep = OUT + "/keep.json"; fs.writeFileSync(keep, JSON.stringify({ v: 1, ...JSON.parse(full) }));
 await A.click("#backupBtn"); await A.click("text=Replace or erase everything"); await A.click("#bkWipe"); const [copy] = await Promise.all([A.waitForEvent("download"), A.click("#cdYes")]);

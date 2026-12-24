@@ -120,7 +120,6 @@ function renderBanner(){
   const b=$('banner'),show=(cls,html)=>{b.className=cls;b.hidden=false;b.innerHTML='<div class="wrap">'+html+'</div>'};
   if(sync.error)return show('err','<span style="flex:1">'+esc(sync.error)+'</span>');
   if(sync.state==='offline')return show('warn','<span style="flex:1">Not connected. Entries are kept on this device and sync when the connection returns. <b>Doses logged on another device may not show here yet.</b></span>');
-  if(abNeed&&AB.on){show('warn','<span style="flex:1">'+(abFail?'Today\u2019s backup couldn\u2019t be saved. Choose the backup file again.':'Today\u2019s backup hasn\u2019t been saved yet. Click to let the browser save it to \u201c'+esc(AB.name)+'\u201d.')+'</span><button class="btn sm pri" type="button" id="bannerAB">'+(abFail?'Fix backup':'Save today\u2019s backup')+'</button>');$('bannerAB').onclick=()=>abFail?openBackup():runAuto(true);return}
   b.hidden=true;
 }
 function renderSync(){const c=$('syncChip'),s=sync.error?'err':sync.state==='offline'?'off':sync.state==='connecting'?'wait':sync.pending?'wait':'ok';
@@ -445,10 +444,24 @@ const LBKEY='calcheck-lastbackup';let lastBackup=null;try{const x=localStorage.g
 function markBackup(){lastBackup=today();try{localStorage.setItem(LBKEY,lastBackup)}catch(e){}}
 const backupText=()=>JSON.stringify(exportRecords(S,today()),null,1);
 function saveBackupFile(tag){markBackup();download('calendar-check-backup-'+today()+(tag||'')+'.json',backupText(),'application/json')}
-function openBackup(){flushNote();abNote();$('bkLast').textContent=lastBackup?'Last backup on this device: '+fmtMed(lastBackup)+'.':'No backup saved on this device yet.';$('bkErr').hidden=true;$('acctWho').textContent=Cloud.email||'';$('backupDlg').showModal()}
+const hasData=()=>S.meds.length>0||Object.keys(S.days).length>0;
+const bkNote=t=>{$('bkLast').textContent=t||(lastBackup?'Last backup on this device: '+fmtMed(lastBackup)+'.':'No backup saved on this device yet.')};
+function openBackup(){flushNote();bkNote();$('bkErr').hidden=$('bkSaveErr').hidden=true;$('acctWho').textContent=Cloud.email||'';$('backupDlg').showModal()}
 $('backupBtn').onclick=openBackup;$('bkClose').onclick=()=>$('backupDlg').close();
 $('backupDlg').addEventListener('cancel',e=>{if(e.target!==$('backupDlg'))e.stopPropagation()});
-$('bkSave').onclick=()=>{saveBackupFile();$('bkLast').textContent='Last backup on this device: '+fmtMed(today())+'.'};
+/* Asks where to save, so the file can go on any drive. Browsers without that window save to Downloads. */
+$('bkSave').onclick=async()=>{
+  const bad=t=>{$('bkSaveErr').textContent=t;$('bkSaveErr').hidden=false};$('bkSaveErr').hidden=true;
+  if(!hasData())return bad('There are no records to back up yet.');
+  if(typeof window.showSaveFilePicker!=='function'){saveBackupFile();bkNote('Backup sent to this device\u2019s Downloads folder.');return}
+  let h;
+  try{h=await window.showSaveFilePicker({id:'calcheck-backup',startIn:'documents',suggestedName:'calendar-check-backup-'+today()+'.json',types:[{description:'Calendar Check backup',accept:{'application/json':['.json']}}]})}
+  catch(e){if(e?.name!=='AbortError')bad('Couldn\u2019t open the save window. Try again.');return}
+  try{const w=await h.createWritable();await w.write(backupText());await w.close();markBackup();bkNote('Backup saved as \u201c'+h.name+'\u201d.')}
+  catch(e){console.warn('Backup:',e);bad('The backup wasn\u2019t saved. Check that the drive is connected and has room, or choose another folder.')}
+};
+/* Version 13 had an automatic daily backup. This clears its leftover setting; backup files are not touched. */
+try{if(localStorage.getItem('calcheck-autobackup')){localStorage.removeItem('calcheck-autobackup');indexedDB.deleteDatabase('calcheck')}}catch(e){}
 const daysN=n=>n+' day'+(n===1?'':'s'),medsN=n=>n+' medicine'+(n===1?'':'s');
 async function readFile(e){const f=e.target.files[0];e.target.value='';if(!f)return null;try{return JSON.parse(await f.text())}catch(x){return {}}}
 const bkBad=t=>{$('bkErr').textContent=t;$('bkErr').hidden=false;$('bkErr').scrollIntoView({block:'nearest'})};
@@ -593,69 +606,10 @@ $('rpOpts').addEventListener('change',()=>{RP={sched:$('rp-sched').checked,bp:$(
 $('rpPrint').onclick=()=>{try{window.print()}catch(e){toast('Printing isn\u2019t available here. Press Ctrl+P instead.')}};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('report').hidden&&!document.querySelector('dialog[open]'))closeReport()});
 
-/* ---------- automatic daily backup ---------- */
-const ABKEY='calcheck-autobackup';
-let AB={on:false,name:'',date:null,at:null,eod:null},abNeed=false,abBusy=false,abFail=false,nag='',nagLater=0,dayAsked=null;const EOD_HOUR=17;
-function abLoad(){try{const r=JSON.parse(localStorage.getItem(ABKEY)||'null');if(r&&typeof r==='object')AB={on:!!r.on,name:String(r.name||''),date:isDate(r.date)?r.date:null,at:+r.at||null,eod:isDate(r.eod)?r.eod:null}}catch(e){}}
-abLoad();
-const abSupported=typeof window.showSaveFilePicker==='function'&&typeof indexedDB!=='undefined';
-function abSave(){try{localStorage.setItem(ABKEY,JSON.stringify(AB))}catch(e){}}
-function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('calcheck',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-async function kv(op,k,v){const db=await idb();return new Promise((res,rej)=>{const st=db.transaction('kv',op==='get'?'readonly':'readwrite').objectStore('kv'),q=op==='get'?st.get(k):op==='set'?st.put(v,k):st.delete(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
-function hasData(){return S.meds.length>0||Object.keys(S.days).length>0}
-async function abWrite(h){const w=await h.createWritable();await w.write(backupText());await w.close()}
-async function runAuto(fromClick){
-  if(!abSupported||abBusy||!loaded)return;abLoad();if(!AB.on)return;
-  if(!fromClick&&AB.date===today()){if(abNeed&&!abFail){abNeed=false;renderBanner()}return}
-  abBusy=true;abFail=false;
-  try{
-    const h=await kv('get','bkHandle');
-    if(!h){AB.on=false;abSave();abNeed=false;renderBanner();return}
-    let perm=await h.queryPermission({mode:'readwrite'});
-    if(perm!=='granted'){
-      if(!fromClick){abNeed=true;renderBanner();return}
-      perm=await h.requestPermission({mode:'readwrite'});
-      if(perm!=='granted'){abNeed=true;renderBanner();toast('Backup not saved: permission wasn\u2019t given');return}
-    }
-    if(!hasData()){abNeed=false;renderBanner();return}
-    await abWrite(h);
-    AB.date=today();AB.at=Date.now();AB.name=h.name;if(fromClick&&new Date().getHours()>=EOD_HOUR)AB.eod=today();abSave();abNeed=false;markBackup();abNote();
-    toast('Backup saved to '+h.name);
-  }catch(e){console.warn('Backup:',e);abNeed=true;abFail=true;renderBanner();if(fromClick)toast('Couldn\u2019t save the backup. Try choosing the backup file again.')}
-  finally{abBusy=false;if($('backupDlg').open)abNote()}
-}
-async function chooseAuto(){
-  if(!abSupported){$('abErr').textContent='This browser can\u2019t save to a chosen file. Use Chrome or Edge.';$('abErr').hidden=false;return}
-  try{
-    const h=await window.showSaveFilePicker({suggestedName:'Calendar Check backup.json',types:[{description:'Calendar Check backup',accept:{'application/json':['.json']}}]});
-    await kv('set','bkHandle',h);AB={on:true,name:h.name,date:null,at:null,eod:AB.eod};abSave();abFail=false;
-    if(hasData()){await abWrite(h);AB.date=today();AB.at=Date.now();if(new Date().getHours()>=EOD_HOUR)AB.eod=today();abSave();markBackup()}
-    abNeed=false;abNote();renderBanner();toast('Automatic daily backup is on');
-  }catch(e){if(e&&e.name!=='AbortError'){$('abErr').textContent='Couldn\u2019t use that file. Choose a folder you can save to, such as one in Documents (not Program Files).';$('abErr').hidden=false}}
-}
-async function offAuto(){AB={on:false,name:'',date:null,at:null,eod:AB.eod};abSave();abFail=false;abNeed=false;abNote();renderBanner();toast('Automatic daily backup is off');try{await kv('del','bkHandle')}catch(e){}}
-function abNote(){if(!$('abNote'))return;
-  $('abNote').textContent=!abSupported?'Not available in this browser. Use Chrome or Edge.':AB.on?'On. Saves to \u201c'+AB.name+'\u201d'+(AB.date?', last saved '+fmtMed(AB.date)+(AB.at?' at '+new Date(AB.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):''):'')+'.'+(AB.date!==today()&&hasData()?(abFail?' Today\u2019s backup couldn\u2019t be saved to that file. Choose the backup file again.':' Today\u2019s backup hasn\u2019t been saved yet. Click \u201cBack up now\u201d.'):' The same file is replaced each time.'):'Off. Choose a backup file to turn it on.';
-  $('abChoose').textContent=AB.on?'Change backup file':'Choose backup file';$('abOff').hidden=!AB.on;$('abNow').hidden=!AB.on;$('abErr').hidden=true}
-$('abChoose').onclick=chooseAuto;$('abOff').onclick=offAuto;$('abNow').onclick=()=>runAuto(true);
-/* Backup pop-ups: 'day' when the browser needs a click before today's backup, 'eod' after 5 PM */
-function nagCheck(){
-  if(!loaded||!hasData()||$('nagDlg').open||uiBusy()||abBusy)return;abLoad();if(!AB.on)return;const t=today();
-  if(AB.on&&abNeed&&AB.date!==t&&dayAsked!==t){dayAsked=t;openNag('day');return}
-  if(new Date().getHours()>=EOD_HOUR&&AB.eod!==t&&Date.now()>=nagLater)openNag('eod')}
-function openNag(k){nag=k;const day=k==='day';
-  $('ngTitle').textContent=day?'Today\u2019s backup hasn\u2019t been saved yet':'Do you want to create an end-of-day backup?';
-  $('ngBody').textContent=day?(abFail?'The app couldn\u2019t save to \u201c'+AB.name+'\u201d. The file may have been moved, or its folder isn\u2019t available. Choose where to save it.':'The browser needs your OK before it can save to \u201c'+AB.name+'\u201d. If it offers \u201cAllow on every visit\u201d, choose that and daily backups will save on their own.'):(AB.on?'This saves everything entered so far today to \u201c'+AB.name+'\u201d.':'This saves a backup file to your Downloads folder.');
-  $('ngYes').textContent=day?(abFail?'Choose backup file':'Save today\u2019s backup'):'Create backup';$('ngSkip').textContent=day?'Not now':'Skip today';$('ngLater').hidden=day;$('nagDlg').showModal();$('ngYes').focus()}
-$('ngYes').onclick=()=>{const k=nag;$('nagDlg').close();if(k==='day'&&abFail){chooseAuto();return}if(AB.on){runAuto(true).then(()=>{if(AB.eod!==today())nagLater=Date.now()+36e5});return}$('bkSave').click();AB.eod=today();abSave();toast('Backup saved to Downloads')};
-$('ngSkip').onclick=()=>{$('nagDlg').close();if(nag==='eod'){abLoad();AB.eod=today();abSave()}};
-$('ngLater').onclick=()=>{$('nagDlg').close();nagLater=Date.now()+36e5};
-$('nagDlg').addEventListener('cancel',()=>{if(nag==='eod')nagLater=Date.now()+36e5});
-setTimeout(nagCheck,4000);setInterval(nagCheck,20000);
 /* ---------- start ---------- */
 let lastDay=today();
 setInterval(()=>{if(loaded&&tab==='log'&&sel===today()&&!uiBusy()&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName||''))renderDay()},60000);
-function dayCheck(){const t=today();if(t!==lastDay){if(sel===lastDay){sel=t;calMonth=t.slice(0,7)}lastDay=t;if(loaded&&!uiBusy()){renderBanner();renderView()}runAuto(false)}}
+function dayCheck(){const t=today();if(t!==lastDay){if(sel===lastDay){sel=t;calMonth=t.slice(0,7)}lastDay=t;if(loaded&&!uiBusy()){renderBanner();renderView()}}}
 setInterval(dayCheck,60000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushNote();else dayCheck()});
 addEventListener('pagehide',flushNote);
@@ -670,7 +624,7 @@ $('acctOut').onclick=async()=>{flushNote();$('backupDlg').close();
   else confirmBox('Some entries haven\u2019t synced yet','This device has entries that haven\u2019t reached the cloud. Signing out now loses them. Connect to the internet and wait for \u201cSynced\u201d first.','Sign out and lose them',()=>Cloud.signOut())};
 Cloud.start({
   gate,
-  records(next){incoming=next;const first=!loaded;applyIncoming();if(first){$('gate').hidden=true;document.body.classList.remove('gated');renderBanner();renderView();runAuto(false)}},
+  records(next){incoming=next;const first=!loaded;applyIncoming();if(first){$('gate').hidden=true;document.body.classList.remove('gated');renderBanner();renderView()}},
   status(s){sync=s;renderSync();renderBanner()},
 });
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
